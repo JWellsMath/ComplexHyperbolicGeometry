@@ -82,10 +82,23 @@ def pauli_Z(b, ring=ZZ):
     return diagonal_matrix(ring, [(-1)^(bin(bmask & j).count("1")) for j in range(2^n)])
 
 def pauli_X(b, ring=ZZ):
-    # b: bitstring like "101"
-    # ...
-    # (X_b(v))_j = v_{b \oplus j}
-    ...
+    # b: bitstring like "101" (or a list/tuple of 0/1). n = len(b).
+    # Returns the 2^n x 2^n permutation matrix M_b with v * M_b = X_b(v), where
+    #   (X_b(v))_j = v_{b \oplus j},   j = 0, ..., 2^n - 1,
+    # and b \oplus j is bitwise XOR, with j written as an n-bit string
+    # (same bit order as pauli_Z: leftmost bit of b is the most significant).
+    # Since (v * M)_j = sum_k v_k M[k,j], this means M[k,j] = 1 iff k = b XOR j.
+    # M_b is symmetric and M_b^2 = Id (XOR with b is an involution).
+    bits = [int(c) for c in b]
+    if any(x not in (0, 1) for x in bits):
+        raise ValueError("b must be a string of 0s and 1s")
+    n = len(bits)
+    bmask = int("".join(map(str, bits)), 2) if n else 0
+    N = 2^n
+    M = matrix(ring, N, N, sparse=False)
+    for j in range(N):
+        M[bmask ^^ j, j] = 1
+    return M
 
 # ---------------------------------------------------------------------------
 # Quick checks (run with: load("lattice_basics.sage"))

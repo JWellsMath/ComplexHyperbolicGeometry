@@ -14,30 +14,37 @@ def cpx_to_re_mat( cpx_mat ):
     return block_matrix([[ cpx_to_re(cpx_mat[i,j]) for j in range(cpx_mat.ncols())]
                          for i in range(cpx_mat.nrows()) ], subdivide=False)
 
-def random_GLnZ( n=8, num_ops):
-    mat = identity_matrix(n)
+from sage.misc.prandom import choice, randint   # Sage's RNG: respects set_random_seed()
+
+def random_GLnZ( n=8, num_ops=100 ):
+    # Random element of GL(n, ZZ), built as a product of num_ops random
+    # elementary row operations applied to the identity.  Each operation is
+    # invertible over ZZ, so the result always has determinant +-1.
+    # (randint(a, b) includes both endpoints.)
+    if n < 2:
+        raise ValueError("n must be at least 2")
+    mat = identity_matrix(ZZ, n)
     for j in range(num_ops):
-        oper = random.choice(["row_swap","row_scale","add_one_row_to_another"])
-        if oper = "row_swap":
-            r1 = randint([0,n-1])
-            r2 = randint([0,n-1])
-            while r2 != r1:
-                r2 = randint([0,n-1])
-            # mat = swap row r1 and row r2
-        elif oper = "row_scale":
-            r1 = randint([0,n-1])
-            expo = randint([0,1])
-            # mat = replace row r1 with (-1)^expo * r1
-        elif oper = "add_one_row_to_another":
-            r1 = randint([0,n-1])
-            r2 = randint([0,n-1])
-            while r2 != r1:
-                r2 = randint([0,n-1])
-            expo = randint([0,1])
-            # mat = replace row r2 with r2 + (-1)^expo * r1
-    return mat.change_ring(ZZ)
-            
-    
+        oper = choice(["row_swap","row_scale","add_one_row_to_another"])
+        if oper == "row_swap":
+            r1 = randint(0, n-1)
+            r2 = randint(0, n-1)
+            while r2 == r1:
+                r2 = randint(0, n-1)
+            mat.swap_rows(r1, r2)                      # swap row r1 and row r2
+        elif oper == "row_scale":
+            r1 = randint(0, n-1)
+            expo = randint(0, 1)
+            mat.rescale_row(r1, (-1)^expo)             # row r1 -> (-1)^expo * row r1
+        elif oper == "add_one_row_to_another":
+            r1 = randint(0, n-1)
+            r2 = randint(0, n-1)
+            while r2 == r1:
+                r2 = randint(0, n-1)
+            expo = randint(0, 1)
+            mat.add_multiple_of_row(r2, r1, (-1)^expo) # row r2 -> row r2 + (-1)^expo * row r1
+    return mat
+
 
 # Basis matrix for my favorite Z-lattice.
 # The complex matrix lives in SR (i = sqrt(-1)); change_ring(ZZ) makes B an

@@ -107,9 +107,14 @@ if __name__ == "__main__":
     print("B =")
     print(B)
 
-    S100 = B * pauli_Z("100") * B.inverse()
-    S010 = B * pauli_Z("010") * B.inverse()
-    S001 = B * pauli_Z("001") * B.inverse()
+    # The Pauli-Z's act on the ambient coordinates of R^8 = R^(2^3), which is
+    # what eigenlattice() expects (v * S with v in L, not lattice coordinates).
+    # (B * Z * B^-1 would be the same map written in lattice coordinates.)
+    S100 = pauli_Z("100")
+    S010 = pauli_Z("010")
+    S001 = pauli_Z("001")
+    print("S100, S010, S001 preserve L:",
+          [preserves_lattice(S) for S in (S100, S010, S001)])
 
     E100p = eigenlattice(S100,1)
     E100m = eigenlattice(S100,-1)
@@ -126,12 +131,27 @@ if __name__ == "__main__":
     print(E010)
     E001 = E001p.stack(E001m)
     print("E001")
-    print(E010)
+    print(E001)
 
-    # Intersect these eigenlattices
-    L100 = (ZZ^8).span_of_rows(E100)
-    L010 = (ZZ^8).span_of_rows(E010)
-    L001 = (ZZ^8).span_of_rows(E001)
+    # Intersect these eigenlattices: vectors of L that split integrally into
+    # +-1 eigenvectors for each of S100, S010, S001 separately.
+    L100 = E100.row_module()          # ZZ-span of the rows
+    L010 = E010.row_module()
+    L001 = E001.row_module()
     interL = L100.intersection(L010).intersection(L001)
-    print("L100 cap L010 cap L001=")
+    print("L100 cap L010 cap L001 =")
     print(interL.basis_matrix())
+    print("index in L:", interL.index_in(L))
+
+    # Simultaneous eigenlattices: L ∩ (joint eigenspace) for each sign pattern
+    # (s1, s2, s3).  Their sum is in general a smaller lattice than interL.
+    from itertools import product
+    joint = {}
+    for signs in product([1, -1], repeat=3):
+        J = eigenlattice(S100, signs[0]).row_module()
+        for S, s in zip((S010, S001), signs[1:]):
+            J = J.intersection(eigenlattice(S, s).row_module())
+        joint[signs] = J.basis_matrix()
+        print("joint eigenlattice", signs, ":", joint[signs].rows())
+    jointL = (ZZ^8).span(sum((M.rows() for M in joint.values()), []))
+    print("index of sum of joint eigenlattices in L:", jointL.index_in(L))

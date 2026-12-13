@@ -1,21 +1,106 @@
-# Functions to turn complex nxn matrices into real 2n x 2n matrices
+# Functions to turn complex nxn matrices into real 2n x 2n matrices.
+#
+# Convention: a complex row vector (x_1 + i y_1, ..., x_n + i y_n) is the real
+# row vector (x_1, y_1, ..., x_n, y_n), and z acts by right multiplication:
+#     (x, y) * cpx_to_re(z) = (Re(w z), Im(w z))   where w = x + i y.
+# So for complex matrices, cpx_to_re_mat(M) * cpx_to_re_mat(N) = cpx_to_re_mat(M*N).
 
 def cpx_to_re( cpx_z ):
     return Matrix([
-    	   [ cpx_z.real(), cpx_z.imag() ],
-	   [ -cpx_z.imag(), cpx_z.real() ]
-	   ])
+        [  cpx_z.real(), cpx_z.imag() ],
+        [ -cpx_z.imag(), cpx_z.real() ]
+        ])
 
 def cpx_to_re_mat( cpx_mat ):
-    return block_matrix([[ cpx_to_re(cpx_mat[i,j]) for j in range(cpx_mat.ncols())] for i in range(cpx_mat.nrows()) ])
+    return block_matrix([[ cpx_to_re(cpx_mat[i,j]) for j in range(cpx_mat.ncols())]
+                         for i in range(cpx_mat.nrows()) ], subdivide=False)
 
-# Basis matrix for my favorite Z-lattice
-B = cpx_to_re_mat(Matrix([[1,1,1,1],[0,i,i,i],[0,0,1,i],[0,0,0,1+i]]))
+# Basis matrix for my favorite Z-lattice.
+# The complex matrix lives in SR (i = sqrt(-1)); change_ring(ZZ) makes B an
+# honest integer matrix so the lattice and kernel computations below are exact.
+B = cpx_to_re_mat(Matrix([[1,1,1,1],[0,1+i,0,1+i],[0,0,1+i,1+i],[0,0,0,(1+i)^2]])).change_ring(ZZ)
 
 # Makes a ZZ-lattice whose basis is given by the rows of B.
-L = ... ?
+# span_of_basis keeps the rows of B as the basis (span() would echelonize,
+# IntegerLattice() would LLL-reduce), so L.coordinates(v) gives coordinates
+# with respect to the rows of B.
+L = (ZZ^B.ncols()).span_of_basis(B.rows())
 
-def eigenlattice( mat, eval ):
-    # mat in End(L), acts by multiplication on the right (v * M = w)
-    # Compute a matrix whose rows are a basis for the real "eval"-eigenspace of mat
-    # Returns a matrix whose rows are a basis for the ZZ-lattice (intersection of L and the "eval"-eigenspace)
+def preserves_lattice( mat, basis=B ):
+    # True if v * mat lies in L for every v in L, i.e. basis * mat * basis^-1
+    # (the matrix of mat in lattice coordinates) is integral.
+    return (basis * mat * basis.inverse()).denominator() == 1
+
+def eigenlattice( mat, ev, basis=B ):
+    # mat in End(L), acts by multiplication on the right (v * M = w).
+    # ev is a real eigenvalue of mat: rational, or an element of a real number
+    # field such as QQbar(sqrt(2)) converted with ev.as_number_field_element(),
+    # or simply sqrt(2) given as an element of QuadraticField(2).
+    #
+    # A lattice vector is v = c * basis with c in ZZ^n, and it lies in the
+    # ev-eigenspace iff  c * A = 0  where  A = basis * (mat - ev*Id).
+    # The integer solutions c form a saturated ZZ-module; multiplying a basis
+    # of it by `basis` gives a basis of L ∩ (ev-eigenspace).
+    #
+    # Returns a matrix whose rows are a basis for that ZZ-lattice.
+    n = mat.nrows()
+    A = basis * (mat - ev * identity_matrix(n))
+    K = A.base_ring()
+
+    if K is ZZ or K is QQ:
+        A_rat = A.change_ring(QQ)
+    elif K is SR:
+        raise TypeError("give mat and ev exactly (ZZ, QQ or a number field), not symbolically")
+    else:
+        # Number field entries: write each entry in the power basis of K.
+        # c * A = 0 (c rational) iff c * A_j = 0 for every coordinate j, so
+        # stack the coordinate matrices side by side.
+        d = K.degree()
+        A_rat = block_matrix([[ A.apply_map(lambda a, j=j: a.vector()[j], QQ)
+                                for j in range(d) ]], subdivide=False)
+
+    A_int = (A_rat * A_rat.denominator()).change_ring(ZZ)   # same kernel
+    C = A_int.left_kernel().basis_matrix()                  # saturated in ZZ^n
+    return C * basis
+
+def eigenlattices( mat, basis=B ):
+    # All rational eigenvalues of mat, each with its eigenlattice.
+    return { ev: eigenlattice(mat, ev, basis)
+             for ev in mat.charpoly().roots(QQ, multiplicities=False) }
+
+def pauli_Z(b, ring=ZZ):
+    # b: bitstring like "101" (or a list/tuple of 0/1). n = len(b).
+    # Returns the 2^n x 2^n diagonal matrix M_b with v * M_b = Z_b(v), where
+    #   (Z_b(v))_j = (-1)^(b.j) v_j,   j = 0, ..., 2^n - 1,
+    # and b.j = sum_k b_k j_k mod 2, with j written as an n-bit string
+    # (leftmost bit of b pairs with the most significant bit of j).
+    bits = [int(c) for c in b]
+    if any(x not in (0, 1) for x in bits):
+        raise ValueError("b must be a string of 0s and 1s")
+    n = len(bits)
+    bmask = int("".join(map(str, bits)), 2) if n else 0
+    return diagonal_matrix(ring, [(-1)^(bin(bmask & j).count("1")) for j in range(2^n)])
+
+def pauli_X(b, ring=ZZ):
+    # b: bitstring like "101"
+    # ...
+    # (X_b(v))_j = v_{b \oplus j}
+    ...
+
+# ---------------------------------------------------------------------------
+# Quick checks (run with: load("lattice_basics.sage"))
+# ---------------------------------------------------------------------------
+if __name__ == "__main__":
+    print("B =")
+    print(B)
+    print("index of L in ZZ^8 =", abs(B.det()))
+
+    # Swapping the two halves of each pair (x, y) -> (y, x) is complex
+    # conjugation followed by multiplication by i; it is diagonalisable with
+    # eigenvalues +1 and -1.  Example only: it need not preserve L.
+    S = B * pauli_Z("100") * B.inverse()
+    print("S preserves L:", preserves_lattice(S))
+
+    # -Id preserves every lattice; its (-1)-eigenlattice is L itself.
+    E = eigenlattice(-identity_matrix(ZZ, 8), -1)
+    print("(-1)-eigenlattice of -Id spans L:", L == (ZZ^8).span(E.rows()))

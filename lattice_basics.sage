@@ -106,14 +106,32 @@ def pauli_X(b, ring=ZZ):
 if __name__ == "__main__":
     print("B =")
     print(B)
-    print("index of L in ZZ^8 =", abs(B.det()))
 
-    # Swapping the two halves of each pair (x, y) -> (y, x) is complex
-    # conjugation followed by multiplication by i; it is diagonalisable with
-    # eigenvalues +1 and -1.  Example only: it need not preserve L.
-    S = B * pauli_Z("100") * B.inverse()
-    print("S preserves L:", preserves_lattice(S))
+    S100 = B * pauli_Z("100") * B.inverse()
+    S010 = B * pauli_Z("010") * B.inverse()
+    S001 = B * pauli_Z("001") * B.inverse()
 
-    # -Id preserves every lattice; its (-1)-eigenlattice is L itself.
-    E = eigenlattice(-identity_matrix(ZZ, 8), -1)
-    print("(-1)-eigenlattice of -Id spans L:", L == (ZZ^8).span(E.rows()))
+    E100p = eigenlattice(S100,1)
+    E100m = eigenlattice(S100,-1)
+    E010p = eigenlattice(S010,1)
+    E010m = eigenlattice(S010,-1)
+    E001p = eigenlattice(S001,1)
+    E001m = eigenlattice(S001,-1)
+
+    E100 = E100p.stack(E100m)
+    print("E100")
+    print(E100)
+    E010 = E010p.stack(E010m)
+    print("E010")
+    print(E010)
+    E001 = E001p.stack(E001m)
+    print("E001")
+    print(E010)
+
+    # Intersect these eigenlattices
+    L100 = (ZZ^8).span_of_rows(E100)
+    L010 = (ZZ^8).span_of_rows(E010)
+    L001 = (ZZ^8).span_of_rows(E001)
+    interL = L100.intersection(L010).intersection(L001)
+    print("L100 cap L010 cap L001=")
+    print(interL.basis_matrix())

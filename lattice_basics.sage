@@ -50,6 +50,9 @@ def random_GLnZ( n=8, num_ops=100 ):
 # The complex matrix lives in SR (i = sqrt(-1)); change_ring(ZZ) makes B an
 # honest integer matrix so the lattice and kernel computations below are exact.
 B = cpx_to_re_mat(Matrix([[1,1,1,1],[0,1+i,0,1+i],[0,0,1+i,1+i],[0,0,0,(1+i)^2]])).change_ring(ZZ)
+G = B * B.T
+U = random_GLnZ(8,10)
+P = U * G * U.T
 
 # Makes a ZZ-lattice whose basis is given by the rows of B.
 # span_of_basis keeps the rows of B as the basis (span() would echelonize,
@@ -166,6 +169,8 @@ def pauli_X(b, ring=ZZ):
 # Quick checks (run with: load("lattice_basics.sage"))
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
+
+    # Lattice 1
     print("B =")
     print(B)
 
@@ -178,38 +183,35 @@ if __name__ == "__main__":
     print("S100, S010, S001 preserve L:",
           [preserves_lattice(S) for S in (S100, S010, S001)])
 
-    E100p = eigenlattice(S100,1)
-    E100m = eigenlattice(S100,-1)
-    E010p = eigenlattice(S010,1)
-    E010m = eigenlattice(S010,-1)
-    E001p = eigenlattice(S001,1)
-    E001m = eigenlattice(S001,-1)
+    # Simultaneous eigenlattices: L ∩ (joint eigenspace) for each sign pattern
+    # (s1, s2, s3).  Their sum is in general a smaller lattice than interL.
+    J1, labelsJ1 = joint_eigenlattice_matrix([S100])
+    J2, labelsJ2 = joint_eigenlattice_matrix([S100, S010])
+    J3, labelsJ3 = joint_eigenlattice_matrix([S100, S010, S001])
 
-    E100 = E100p.stack(E100m)
-    print("E100")
-    print(E100)
-    E010 = E010p.stack(E010m)
-    print("E010")
-    print(E010)
-    E001 = E001p.stack(E001m)
-    print("E001")
-    print(E001)
+    print("Observe that this is block-diagonal")
+    print( J3 * G * J3.T)
 
-    # Intersect these eigenlattices: vectors of L that split integrally into
-    # +-1 eigenvectors for each of S100, S010, S001 separately.
-    L100 = E100.row_module()          # ZZ-span of the rows
-    L010 = E010.row_module()
-    L001 = E001.row_module()
-    interL = L100.intersection(L010).intersection(L001)
-    print("L100 cap L010 cap L001 =")
-    print(interL.basis_matrix())
-    print("index in L:", interL.index_in(L))
+    print("")
+    
+    # Lattice 2
+    print("UB = ")
+    print(U*B)
+
+    # Different endomorphisms of a lattice with basis U * B
+    # Wait, did I conjugate these backwards?
+    T1 = U * S001 * U.inverse()
+    T2 = U * S100 * U.inverse()
+    T3 = U * S010 * U.inverse()
+    print("T1, T2, T3 preserve L=span(U*B):",
+          [preserves_lattice(S, U*B) for S in (T1, T2, T3)])
+
 
     # Simultaneous eigenlattices: L ∩ (joint eigenspace) for each sign pattern
     # (s1, s2, s3).  Their sum is in general a smaller lattice than interL.
-    JM, labels = joint_eigenlattice_matrix([S100, S010, S001])
-    print("Joint eigenlattice basis (rows), with sign pattern of each row:")
-    for row, signs in zip(JM.rows(), labels):
-        print("  ", signs, row)
-    jointL = JM.row_module()
-    print("index of sum of joint eigenlattices in L:", jointL.index_in(L))
+    K1, labelsK1 = joint_eigenlattice_matrix([T1])
+    K2, labelsK2 = joint_eigenlattice_matrix([T1,T2])
+    K3, labelsK3 = joint_eigenlattice_matrix([T1,T2,T3])
+
+    print("Observe that this is block-diagonal")
+    print( K3 * P * K3 )

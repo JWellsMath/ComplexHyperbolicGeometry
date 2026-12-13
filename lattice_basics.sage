@@ -174,44 +174,48 @@ if __name__ == "__main__":
     print("B =")
     print(B)
 
-    # The Pauli-Z's act on the ambient coordinates of R^8 = R^(2^3), which is
-    # what eigenlattice() expects (v * S with v in L, not lattice coordinates).
-    # (B * Z * B^-1 would be the same map written in lattice coordinates.)
+    # Work in lattice COORDINATES: a vector of L is c * B with c in ZZ^8, and
+    # the Gram matrix of L in this basis is G = B * B^T.  The Pauli-Z's act on
+    # the ambient R^8 (v -> v * Z); in coordinates that map is
+    #     c -> c * (B * Z * B^-1),
+    # so S = B Z B^-1 acts on c, and the lattice it must preserve is ZZ^8.
+    # Hence basis=Id below (the default basis=B would treat S as acting on
+    # ambient vectors v, which is a different map).
+    Id = identity_matrix(ZZ, 8)
     S100 = B * pauli_Z("100") * B.inverse()
     S010 = B * pauli_Z("010") * B.inverse()
     S001 = B * pauli_Z("001") * B.inverse()
-    print("S100, S010, S001 preserve L:",
-          [preserves_lattice(S) for S in (S100, S010, S001)])
+    print("S100, S010, S001 preserve ZZ^8 (lattice coords w.r.t. B):",
+          [preserves_lattice(S, Id) for S in (S100, S010, S001)])
 
-    # Simultaneous eigenlattices: L ∩ (joint eigenspace) for each sign pattern
-    # (s1, s2, s3).  Their sum is in general a smaller lattice than interL.
-    J1, labelsJ1 = joint_eigenlattice_matrix([S100])
-    J2, labelsJ2 = joint_eigenlattice_matrix([S100, S010])
-    J3, labelsJ3 = joint_eigenlattice_matrix([S100, S010, S001])
+    # Simultaneous eigenlattices for each sign pattern; rows are coordinate
+    # vectors, so the Gram matrix of these basis vectors is J * G * J^T.
+    J1, labelsJ1 = joint_eigenlattice_matrix([S100], basis=Id)
+    J2, labelsJ2 = joint_eigenlattice_matrix([S100, S010], basis=Id)
+    J3, labelsJ3 = joint_eigenlattice_matrix([S100, S010, S001], basis=Id)
 
     print("Observe that this is block-diagonal")
     print( J3 * G * J3.T)
 
     print("")
-    
-    # Lattice 2
+
+    # Lattice 2: the same lattice L with basis U * B (U in GL(8,ZZ)), so its
+    # Gram matrix is P = U * G * U^T.  Coordinates change by c' = c * U^-1, and
+    # the same ambient maps become (U B) Z (U B)^-1 = U * S * U^-1 -- so this
+    # conjugation is the right way round.
     print("UB = ")
     print(U*B)
 
-    # Different endomorphisms of a lattice with basis U * B
-    # Wait, did I conjugate these backwards?
     T1 = U * S001 * U.inverse()
     T2 = U * S100 * U.inverse()
     T3 = U * S010 * U.inverse()
-    print("T1, T2, T3 preserve L=span(U*B):",
-          [preserves_lattice(S, U*B) for S in (T1, T2, T3)])
+    print("T1, T2, T3 preserve ZZ^8 (lattice coords w.r.t. U*B):",
+          [preserves_lattice(T, Id) for T in (T1, T2, T3)])
 
-
-    # Simultaneous eigenlattices: L ∩ (joint eigenspace) for each sign pattern
-    # (s1, s2, s3).  Their sum is in general a smaller lattice than interL.
-    K1, labelsK1 = joint_eigenlattice_matrix([T1])
-    K2, labelsK2 = joint_eigenlattice_matrix([T1,T2])
-    K3, labelsK3 = joint_eigenlattice_matrix([T1,T2,T3])
+    # Simultaneous eigenlattices in the new coordinates.
+    K1, labelsK1 = joint_eigenlattice_matrix([T1], basis=Id)
+    K2, labelsK2 = joint_eigenlattice_matrix([T1,T2], basis=Id)
+    K3, labelsK3 = joint_eigenlattice_matrix([T1,T2,T3], basis=Id)
 
     print("Observe that this is block-diagonal")
-    print( K3 * P * K3 )
+    print( K3 * P * K3.T )

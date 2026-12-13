@@ -1,5 +1,4 @@
 # Functions to turn complex nxn matrices into real 2n x 2n matrices.
-#
 # Convention: a complex row vector (x_1 + i y_1, ..., x_n + i y_n) is the real
 # row vector (x_1, y_1, ..., x_n, y_n), and z acts by right multiplication:
 #     (x, y) * cpx_to_re(z) = (Re(w z), Im(w z))   where w = x + i y.
@@ -14,6 +13,31 @@ def cpx_to_re( cpx_z ):
 def cpx_to_re_mat( cpx_mat ):
     return block_matrix([[ cpx_to_re(cpx_mat[i,j]) for j in range(cpx_mat.ncols())]
                          for i in range(cpx_mat.nrows()) ], subdivide=False)
+
+def random_GLnZ( n=8, num_ops):
+    mat = identity_matrix(n)
+    for j in range(num_ops):
+        oper = random.choice(["row_swap","row_scale","add_one_row_to_another"])
+        if oper = "row_swap":
+            r1 = randint([0,n-1])
+            r2 = randint([0,n-1])
+            while r2 != r1:
+                r2 = randint([0,n-1])
+            # mat = swap row r1 and row r2
+        elif oper = "row_scale":
+            r1 = randint([0,n-1])
+            expo = randint([0,1])
+            # mat = replace row r1 with (-1)^expo * r1
+        elif oper = "add_one_row_to_another":
+            r1 = randint([0,n-1])
+            r2 = randint([0,n-1])
+            while r2 != r1:
+                r2 = randint([0,n-1])
+            expo = randint([0,1])
+            # mat = replace row r2 with r2 + (-1)^expo * r1
+    return mat.change_ring(ZZ)
+            
+    
 
 # Basis matrix for my favorite Z-lattice.
 # The complex matrix lives in SR (i = sqrt(-1)); change_ring(ZZ) makes B an
@@ -110,9 +134,9 @@ if __name__ == "__main__":
     # The Pauli-Z's act on the ambient coordinates of R^8 = R^(2^3), which is
     # what eigenlattice() expects (v * S with v in L, not lattice coordinates).
     # (B * Z * B^-1 would be the same map written in lattice coordinates.)
-    S100 = pauli_Z("100")
-    S010 = pauli_Z("010")
-    S001 = pauli_Z("001")
+    S100 = B * pauli_Z("100") * B.inverse()
+    S010 = B * pauli_Z("010") * B.inverse()
+    S001 = B * pauli_Z("001") * B.inverse()
     print("S100, S010, S001 preserve L:",
           [preserves_lattice(S) for S in (S100, S010, S001)])
 

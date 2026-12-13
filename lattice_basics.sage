@@ -99,6 +99,37 @@ def eigenlattices( mat, basis=B ):
     return { ev: eigenlattice(mat, ev, basis)
              for ev in mat.charpoly().roots(QQ, multiplicities=False) }
 
+def joint_eigenlattice( mats, evs, basis=B ):
+    # mats = [M_1, ..., M_k] in End(L), acting on the right (v * M = w);
+    # evs  = [e_1, ..., e_k] rational eigenvalues.
+    # Returns a matrix whose rows are a ZZ-basis of
+    #     L ∩ {v : v * M_t = e_t v for every t}.
+    # Same idea as eigenlattice(): v = c * basis lies in the joint eigenspace
+    # iff c * A_t = 0 for all t, where A_t = basis * (M_t - e_t*Id).  Putting
+    # the A_t side by side turns this into one integer left kernel, which is
+    # automatically saturated (no separate intersections needed).
+    n = basis.ncols()
+    A = block_matrix([[ (basis * (M - e * identity_matrix(n))).change_ring(QQ)
+                        for M, e in zip(mats, evs) ]], subdivide=False)
+    A_int = (A * A.denominator()).change_ring(ZZ)
+    C = A_int.left_kernel().basis_matrix()
+    return C * basis
+
+def joint_eigenlattice_matrix( mats, evs=(1, -1), basis=B ):
+    # Stacks ZZ-bases of all joint eigenlattices of the commuting matrices
+    # mats, one block per pattern (e_1, ..., e_k) with each e_t in evs
+    # (default: all sign patterns, as for Pauli-type involutions).
+    # Patterns whose joint eigenlattice is 0 are skipped.
+    # Returns (M, labels): the rows of M are the basis vectors, and labels[r]
+    # is the eigenvalue pattern of row r.
+    from itertools import product
+    rows, labels = [], []
+    for pattern in product(evs, repeat=len(mats)):
+        J = joint_eigenlattice(mats, pattern, basis)
+        rows += J.rows()
+        labels += [pattern] * J.nrows()
+    return matrix(ZZ, len(rows), basis.ncols(), rows), labels
+
 def pauli_Z(b, ring=ZZ):
     # b: bitstring like "101" (or a list/tuple of 0/1). n = len(b).
     # Returns the 2^n x 2^n diagonal matrix M_b with v * M_b = Z_b(v), where
@@ -176,13 +207,9 @@ if __name__ == "__main__":
 
     # Simultaneous eigenlattices: L ∩ (joint eigenspace) for each sign pattern
     # (s1, s2, s3).  Their sum is in general a smaller lattice than interL.
-    from itertools import product
-    joint = {}
-    for signs in product([1, -1], repeat=3):
-        J = eigenlattice(S100, signs[0]).row_module()
-        for S, s in zip((S010, S001), signs[1:]):
-            J = J.intersection(eigenlattice(S, s).row_module())
-        joint[signs] = J.basis_matrix()
-        print("joint eigenlattice", signs, ":", joint[signs].rows())
-    jointL = (ZZ^8).span(sum((M.rows() for M in joint.values()), []))
+    JM, labels = joint_eigenlattice_matrix([S100, S010, S001])
+    print("Joint eigenlattice basis (rows), with sign pattern of each row:")
+    for row, signs in zip(JM.rows(), labels):
+        print("  ", signs, row)
+    jointL = JM.row_module()
     print("index of sum of joint eigenlattices in L:", jointL.index_in(L))
